@@ -1,0 +1,10 @@
+services:
+  inference:
+    build:
+      context: ./fidel-inference
+      dockerfile: Dockerfile.cuda
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    gpus: all
+

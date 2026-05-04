@@ -1,0 +1,12 @@
+.env
+.pytest_cache/
+__pycache__/
+.venv/
+artifacts/models/*
+artifacts/tokenizers/*
+!artifacts/models/.gitkeep
+!artifacts/tokenizers/.gitkeep
+k8s/overlays/staging/generated/*.env
+k8s/overlays/prod/generated/*.env
+!k8s/overlays/staging/generated/.gitkeep
+!k8s/overlays/prod/generated/.gitkeep

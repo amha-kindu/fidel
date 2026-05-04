@@ -1,0 +1,12 @@
+[submodule "fidel-inference"]
+	path = fidel-inference
+	url = https://github.com/amha-kindu/fidel-inference
+[submodule "fidel-api"]
+	path = fidel-api
+	url = https://github.com/amha-kindu/fidel-api
+[submodule "fidel-webui"]
+	path = fidel-webui
+	url = https://github.com/amha-kindu/fidel-webui
+[submodule "fidel-gpt"]
+	path = fidel-gpt
+	url = https://github.com/amha-kindu/fidel-gpt
