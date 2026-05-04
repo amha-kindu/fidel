@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: fidel-api-migrate
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fidel-api-migrate
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: ghcr.io/fidel-stack/fidel-api:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - bash
+            - -lc
+          args:
+            - alembic upgrade head
+          envFrom:
+            - configMapRef:
+                name: fidel-api-config
+            - secretRef:
+                name: fidel-api-secrets

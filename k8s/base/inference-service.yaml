@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: fidel-inference
+spec:
+  selector:
+    app.kubernetes.io/name: fidel-inference
+  ports:
+    - name: http
+      port: 7890
+      targetPort: http
+

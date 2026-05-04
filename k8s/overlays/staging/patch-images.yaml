@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fidel-api
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/fidel-stack/fidel-api:staging
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: fidel-api-migrate
+spec:
+  template:
+    spec:
+      containers:
+        - name: migrate
+          image: ghcr.io/fidel-stack/fidel-api:staging
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fidel-inference
+spec:
+  template:
+    spec:
+      containers:
+        - name: inference
+          image: ghcr.io/fidel-stack/fidel-inference:staging
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fidel-webui
+spec:
+  template:
+    spec:
+      containers:
+        - name: webui
+          image: ghcr.io/fidel-stack/fidel-webui:staging
+

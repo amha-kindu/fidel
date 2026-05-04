@@ -1,0 +1,28 @@
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: Redis
+metadata:
+  name: fidel-redis
+spec:
+  kubernetesConfig:
+    image: quay.io/opstree/redis:v7.2.5
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+  redisExporter:
+    enabled: false
+    image: quay.io/opstree/redis-exporter:v1.67.0
+    imagePullPolicy: IfNotPresent
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 2Gi
+
