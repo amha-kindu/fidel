@@ -20,7 +20,7 @@ Provide first-line operational checks for common Fidel stack failures.
 
 ### WebUI loads but chat fails
 
-- confirm `NEXT_PUBLIC_API_URL`
+- confirm the browser is reaching `/api/v1` or the local `NEXT_PUBLIC_API_URL` override
 - confirm API auth endpoints work
 - confirm API-to-inference routing works
 
@@ -37,4 +37,3 @@ docker compose -f compose.yaml logs -f
 kubectl kustomize k8s/overlays/staging
 kubectl kustomize k8s/overlays/prod
 ```
-

@@ -8,6 +8,8 @@ Describe how Fidel is deployed beyond local development.
 
 - Gateway API with NGINX Gateway Fabric
 - Kustomize for base resources and overlays
+- GitHub Actions for CI, image publication, and environment promotion
+- Argo CD for cluster reconciliation and deployment health gates
 - staging-only operator-managed data services
 - production-only external database and cache
 
@@ -20,10 +22,26 @@ Describe how Fidel is deployed beyond local development.
 
 ## Repository Paths
 
-- `env/staging/` and `env/prod/`: deployment source-of-truth env files
+- `argocd/`: Argo CD application definitions
 - `k8s/base/`
 - `k8s/components/gpu/`
+- `k8s/components/hook-scripts/`
 - `k8s/components/staging-data/`
 - `k8s/overlays/staging/`
 - `k8s/overlays/prod/`
-- `k8s/overlays/*/generated/`: overlay-local env copies produced by `make sync-k8s-env`
+- `k8s/overlays/*/config/`: committed non-secret overlay config
+- `k8s/overlays/*/secrets.yaml`: current committed Secret manifests
+
+## Branch Flow
+
+- `master`: CI only
+- `stag`: CI plus staging image publication and staging deployment
+- `deploy`: CI plus production image publication and production deployment
+
+## GitHub Actions Requirements
+
+- protect `master`, `stag`, and `deploy` and require the `ci-status` check
+- create a `staging` GitHub environment with `ARGOCD_SERVER`, `ARGOCD_AUTH_TOKEN`, and optional `ARGOCD_INSECURE`
+- create a `production` GitHub environment with the same Argo CD secrets and required reviewers
+- add `SUBMODULES_TOKEN` only if the default `GITHUB_TOKEN` cannot read the private submodules
+- restrict the `staging` environment to the `stag` branch and the `production` environment to the `deploy` branch

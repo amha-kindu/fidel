@@ -79,6 +79,7 @@ That service flow remains stable across local development, staging, and producti
 | Web Client | Next.js, React, Tailwind CSS |
 | Local Orchestration | Docker Compose |
 | Cluster Orchestration | Kubernetes, Gateway API, NGINX Gateway Fabric |
+| Delivery | GitHub Actions, GHCR, Argo CD |
 | Staging Data Services | CloudNativePG, OT-CONTAINER-KIT Redis Operator |
 
 ## Quick Start
@@ -141,9 +142,9 @@ The repo keeps environment setup intentionally straightforward:
 
 - `env/dev/compose.env` drives Compose interpolation such as ports and local Postgres credentials
 - `env/dev/api.env`, `env/dev/api.secrets.env`, `env/dev/inference.env`, and `env/dev/webui.env` define local runtime settings
-- `env/staging/*.env` is the staging source of truth for Kustomize-generated ConfigMaps and Secrets
-- `env/prod/*.env` is the production source of truth for Kustomize-generated ConfigMaps and Secrets
-- `env/staging/platform.env` and `env/prod/platform.env` define Gateway hostname, TLS secret, and `GatewayClass`
+- `k8s/overlays/staging/config/*.env` is the staging source of truth for committed non-secret cluster config
+- `k8s/overlays/prod/config/*.env` is the production source of truth for committed non-secret cluster config
+- `k8s/overlays/staging/secrets.yaml` and `k8s/overlays/prod/secrets.yaml` hold the current cluster Secret manifests until SOPS is enabled
 
 Important local variables:
 
@@ -155,7 +156,7 @@ Important local variables:
 | `INFERENCE_BASE_URL` | API-to-inference internal URL |
 | `MODEL_ID` | Fidel model directory served by inference |
 | `TOKENIZER_PATH` | Fidel tokenizer path served by inference |
-| `NEXT_PUBLIC_API_URL` | Browser-visible API base URL for the WebUI |
+| `NEXT_PUBLIC_API_URL` | Optional local override for the WebUI API base URL |
 
 ## Model Assets
 
@@ -191,7 +192,10 @@ Staging deploys the full Fidel application plus operator-managed data services:
 make deploy-staging
 ```
 
-`make deploy-staging` syncs `env/staging/*.env` into `k8s/overlays/staging/generated/` before applying the overlay.
+The overlay reads committed config and Secret manifests directly from `k8s/overlays/staging/`.
+The GitOps path is to apply [argocd/staging-application.yaml](/l:/dev/Fidel/argocd/staging-application.yaml)
+once, then let successful pushes to `stag` run CI, update image digests when needed, and let Argo CD
+reconcile the environment.
 
 ### Production
 
@@ -208,7 +212,10 @@ production secrets/config before deployment.
 make deploy-prod
 ```
 
-`make deploy-prod` syncs `env/prod/*.env` into `k8s/overlays/prod/generated/` before applying the overlay.
+The overlay reads committed config and Secret manifests directly from `k8s/overlays/prod/`.
+The GitOps path is to apply [argocd/prod-application.yaml](/l:/dev/Fidel/argocd/prod-application.yaml)
+once, then let successful pushes to `deploy` run CI, update image digests when needed, and let Argo CD
+reconcile the environment.
 
 ### Cluster Prerequisites
 
@@ -245,8 +252,9 @@ make smoke
 ```text
 .
 |-- artifacts/                 # synced runtime model and tokenizer assets
+|-- argocd/                    # Argo CD application definitions for staging and production
 |-- docs/                      # architecture, development, deployment, and runbook docs
-|-- env/                       # local, staging, and production environment templates
+|-- env/                       # local development environment files
 |-- k8s/                       # base manifests, components, and overlays
 |-- scripts/                   # bootstrap, asset sync, smoke, and readiness helpers
 |-- tests/smoke/               # smoke test image and end-to-end validation suite
@@ -264,9 +272,9 @@ make smoke
 | File | Purpose |
 | --- | --- |
 | `Makefile` | one-command workflow entry point for local and deployment tasks |
+| `argocd/` | Argo CD application definitions tracked in Git |
 | `compose.yaml` | primary local Fidel stack definition |
 | `compose.gpu.yaml` | local GPU override for inference |
-| `scripts/sync-k8s-env.ps1` / `scripts/sync-k8s-env.sh` | copy root env files into overlay-local Kustomize inputs |
 | `tests/smoke/smoke.py` | self-contained product smoke runner |
 | `tests/smoke/Dockerfile` | smoke-runner image used by Compose |
 | `k8s/base/gateway.yaml` | Gateway API entrypoint for cluster traffic |
@@ -278,5 +286,5 @@ make smoke
 - Fidel preserves the current service contracts across all environments.
 - Only `fidel-webui` and `fidel-api` are exposed through Gateway API; inference stays internal.
 - The WebUI container is assumed to be built from `fidel-webui/Dockerfile`.
-- If the upstream WebUI Docker build embeds `NEXT_PUBLIC_*` values at build time, publish
-  environment-specific images so the public API URL matches the target environment.
+- The deployed WebUI now defaults to same-origin `/api/v1`, so the same frontend image can move
+  from staging to production unchanged.
