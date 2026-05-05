@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: ghcr.io/fidel-stack/fidel-api:latest
+          image: ghcr.io/amha-kindu/fidel-api:latest
           imagePullPolicy: IfNotPresent
           command:
             - bash

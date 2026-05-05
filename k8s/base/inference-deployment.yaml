@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: inference
-          image: ghcr.io/fidel-stack/fidel-inference:latest
+          image: ghcr.io/amha-kindu/fidel-inference:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 7890

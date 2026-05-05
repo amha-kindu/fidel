@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fidel-stack-staging
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/amha-kindu/fidel-stack.git
+    targetRevision: stag
+    path: k8s/overlays/staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fidel-stack
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

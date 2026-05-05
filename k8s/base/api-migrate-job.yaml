@@ -2,7 +2,12 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: fidel-api-migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded,BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
+  ttlSecondsAfterFinished: 600
   backoffLimit: 4
   template:
     metadata:
@@ -12,7 +17,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migrate
-          image: ghcr.io/fidel-stack/fidel-api:latest
+          image: ghcr.io/amha-kindu/fidel-api:latest
           imagePullPolicy: IfNotPresent
           command:
             - bash

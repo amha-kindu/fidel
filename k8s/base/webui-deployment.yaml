@@ -14,14 +14,11 @@ spec:
     spec:
       containers:
         - name: webui
-          image: ghcr.io/fidel-stack/fidel-webui:latest
+          image: ghcr.io/amha-kindu/fidel-webui:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
               name: http
-          envFrom:
-            - configMapRef:
-                name: fidel-webui-config
           readinessProbe:
             httpGet:
               path: /

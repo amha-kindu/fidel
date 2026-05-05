@@ -3,9 +3,12 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - secrets.yaml
+  - postsync-smoke-job.yaml
 
 components:
   - ../../components/staging-data
+  - ../../components/hook-scripts
 
 generatorOptions:
   disableNameSuffixHash: true
@@ -13,29 +16,24 @@ generatorOptions:
 configMapGenerator:
   - name: fidel-platform-config
     envs:
-      - generated/platform.env
+      - config/platform.env
   - name: fidel-api-config
     envs:
-      - generated/api.env
+      - config/api.env
   - name: fidel-inference-config
     envs:
-      - generated/inference.env
-  - name: fidel-webui-config
-    envs:
-      - generated/webui.env
-
-secretGenerator:
-  - name: fidel-api-secrets
-    envs:
-      - generated/api.secrets.env
-  - name: fidel-postgres-app
-    type: kubernetes.io/basic-auth
-    envs:
-      - generated/postgres-app.env
+      - config/inference.env
 
 patches:
-  - path: patch-images.yaml
   - path: patch-replicas.yaml
+
+images:
+  - name: ghcr.io/amha-kindu/fidel-api
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  - name: ghcr.io/amha-kindu/fidel-inference
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  - name: ghcr.io/amha-kindu/fidel-webui
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
 
 replacements:
   - source:
