@@ -1,0 +1,266 @@
+name: Publish Images
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+concurrency:
+  group: publish-images-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAMESPACE: amha-kindu
+
+jobs:
+  changes:
+    if: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.head_branch == 'stag' || github.event.workflow_run.head_branch == 'deploy') }}
+    runs-on: ubuntu-latest
+    outputs:
+      publishable: ${{ steps.filter.outputs.publishable }}
+      deployable: ${{ steps.filter.outputs.deployable }}
+      source_revision: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          ref: ${{ github.event.workflow_run.head_sha }}
+          submodules: recursive
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+
+      - id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          commit_message="$(git log -1 --pretty=%B)"
+          if [[ "$commit_message" == *"[skip publish]"* ]]; then
+            echo "publishable=false" >> "$GITHUB_OUTPUT"
+            echo "deployable=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git rev-parse HEAD^ >/dev/null 2>&1; then
+            mapfile -t changed < <(git diff --name-only HEAD^ HEAD)
+          else
+            mapfile -t changed < <(git ls-tree --name-only -r HEAD)
+          fi
+
+          printf 'Changed files:\n'
+          if ((${#changed[@]} > 0)); then
+            printf '  %s\n' "${changed[@]}"
+          else
+            printf '  <none>\n'
+          fi
+
+          publishable=false
+          deployable=false
+          for path in "${changed[@]}"; do
+            case "$path" in
+              fidel-api|fidel-api/*|fidel-inference|fidel-inference/*|fidel-webui|fidel-webui/*|.dockerignore)
+                publishable=true
+                deployable=true
+                ;;
+              k8s/*)
+                deployable=true
+                ;;
+            esac
+          done
+
+          echo "publishable=$publishable" >> "$GITHUB_OUTPUT"
+          echo "deployable=$deployable" >> "$GITHUB_OUTPUT"
+
+  publish-api:
+    needs: changes
+    if: ${{ needs.changes.outputs.publishable == 'true' }}
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          submodules: recursive
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/fidel-api
+          tags: |
+            type=raw,value=sha-${{ github.event.workflow_run.head_sha }}
+
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./fidel-api
+          file: ./fidel-api/Dockerfile
+          pull: true
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=fidel-api
+          cache-to: type=gha,mode=max,scope=fidel-api
+
+      - name: Scan published image
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/fidel-api@${{ steps.build.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
+  publish-inference:
+    needs: changes
+    if: ${{ needs.changes.outputs.publishable == 'true' }}
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          submodules: recursive
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/fidel-inference
+          tags: |
+            type=raw,value=sha-${{ github.event.workflow_run.head_sha }}
+
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./fidel-inference
+          file: ./fidel-inference/Dockerfile.cpu
+          pull: true
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=fidel-inference
+          cache-to: type=gha,mode=max,scope=fidel-inference
+
+      - name: Scan published image
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/fidel-inference@${{ steps.build.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
+  publish-webui:
+    needs: changes
+    if: ${{ needs.changes.outputs.publishable == 'true' }}
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          submodules: recursive
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/fidel-webui
+          tags: |
+            type=raw,value=sha-${{ github.event.workflow_run.head_sha }}
+
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./fidel-webui
+          file: ./fidel-webui/Dockerfile
+          pull: true
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: true
+          sbom: true
+          cache-from: type=gha,scope=fidel-webui
+          cache-to: type=gha,mode=max,scope=fidel-webui
+
+      - name: Scan published image
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/fidel-webui@${{ steps.build.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
+  promote-staging:
+    needs:
+      - changes
+      - publish-api
+      - publish-inference
+      - publish-webui
+    if: ${{ always() && needs.changes.outputs.deployable == 'true' && github.event.workflow_run.head_branch == 'stag' && (needs.publish-api.result == 'success' || needs.publish-api.result == 'skipped') && (needs.publish-inference.result == 'success' || needs.publish-inference.result == 'skipped') && (needs.publish-webui.result == 'success' || needs.publish-webui.result == 'skipped') }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/promote-staging.yml
+    with:
+      source_revision: ${{ needs.changes.outputs.source_revision }}
+      api_digest: ${{ needs.publish-api.outputs.digest || '' }}
+      inference_digest: ${{ needs.publish-inference.outputs.digest || '' }}
+      webui_digest: ${{ needs.publish-webui.outputs.digest || '' }}
+    secrets: inherit
+
+  promote-prod:
+    needs:
+      - changes
+      - publish-api
+      - publish-inference
+      - publish-webui
+    if: ${{ always() && needs.changes.outputs.deployable == 'true' && github.event.workflow_run.head_branch == 'deploy' && (needs.publish-api.result == 'success' || needs.publish-api.result == 'skipped') && (needs.publish-inference.result == 'success' || needs.publish-inference.result == 'skipped') && (needs.publish-webui.result == 'success' || needs.publish-webui.result == 'skipped') }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/promote-prod.yml
+    with:
+      source_revision: ${{ needs.changes.outputs.source_revision }}
+      api_digest: ${{ needs.publish-api.outputs.digest || '' }}
+      inference_digest: ${{ needs.publish-inference.outputs.digest || '' }}
+      webui_digest: ${{ needs.publish-webui.outputs.digest || '' }}
+    secrets: inherit

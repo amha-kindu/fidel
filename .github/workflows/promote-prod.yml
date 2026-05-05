@@ -1,0 +1,115 @@
+name: Promote Production
+
+on:
+  workflow_call:
+    inputs:
+      source_revision:
+        required: true
+        type: string
+      api_digest:
+        required: false
+        type: string
+        default: ''
+      inference_digest:
+        required: false
+        type: string
+        default: ''
+      webui_digest:
+        required: false
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      source_revision:
+        description: CI-tested deployment revision to sync
+        required: false
+        type: string
+      api_digest:
+        description: API image digest
+        required: false
+        type: string
+      inference_digest:
+        description: Inference image digest
+        required: false
+        type: string
+      webui_digest:
+        description: WebUI image digest
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promote-prod
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.source_revision || 'deploy' }}
+          submodules: recursive
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Verify deployment branch head
+        if: ${{ inputs.source_revision != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin deploy
+          expected="${{ inputs.source_revision }}"
+          actual="$(git rev-parse origin/deploy)"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "deploy branch advanced from $expected to $actual"
+            exit 1
+          fi
+
+      - name: Update production digests
+        if: ${{ inputs.api_digest != '' || inputs.inference_digest != '' || inputs.webui_digest != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${{ inputs.api_digest }}" || -z "${{ inputs.inference_digest }}" || -z "${{ inputs.webui_digest }}" ]]; then
+            echo "All production digests must be provided together."
+            exit 1
+          fi
+          python scripts/update-kustomize-images.py set prod \
+            api=${{ inputs.api_digest }} \
+            inference=${{ inputs.inference_digest }} \
+            webui=${{ inputs.webui_digest }}
+
+      - name: Commit manifest update
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet -- k8s/overlays/prod/kustomization.yaml; then
+            echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git add k8s/overlays/prod/kustomization.yaml
+          git commit -m "[skip ci][skip publish] chore(cd): promote prod"
+          git push origin HEAD:deploy
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Sync production application
+        env:
+          ARGOCD_SERVER: ${{ secrets.ARGOCD_SERVER }}
+          ARGOCD_AUTH_TOKEN: ${{ secrets.ARGOCD_AUTH_TOKEN }}
+          ARGOCD_INSECURE: ${{ secrets.ARGOCD_INSECURE }}
+        run: |
+          python scripts/argocd-app-sync.py \
+            --app fidel-stack-prod \
+            --revision ${{ steps.commit.outputs.revision }} \
+            sync-and-wait
