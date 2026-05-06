@@ -2,7 +2,7 @@
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-COMPOSE_ENV_FILE="${COMPOSE_ENV_FILE:-$ROOT_DIR/env/dev/compose.env}"
+COMPOSE_ENV_FILE="${COMPOSE_ENV_FILE:-$ROOT_DIR/.env}"
 
 if [ -f "$COMPOSE_ENV_FILE" ]; then
   set -a

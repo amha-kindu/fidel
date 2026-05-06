@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
-$composeEnvFile = if ($env:COMPOSE_ENV_FILE) { $env:COMPOSE_ENV_FILE } else { Join-Path $root "env\dev\compose.env" }
+$composeEnvFile = if ($env:COMPOSE_ENV_FILE) { $env:COMPOSE_ENV_FILE } else { Join-Path $root ".env" }
 
 if (Test-Path $composeEnvFile) {
     Get-Content $composeEnvFile | ForEach-Object {

@@ -18,8 +18,9 @@ Optional on Windows:
 
 1. Clone the repository.
 2. Run `make bootstrap`.
-3. Review `env/dev/compose.env`, `env/dev/api.env`, `env/dev/api.secrets.env`, `env/dev/inference.env`, and `env/dev/webui.env`.
-4. Run `make dev`.
+3. If needed, copy `.env.example`, `fidel-api/.env.example`, `fidel-inference/.env.example`, and `fidel-webui/.env.example` to the corresponding `.env` files.
+4. Review `.env`, `fidel-api/.env`, `fidel-inference/.env`, and `fidel-webui/.env`.
+5. Run `make dev`.
 
 PowerShell equivalents:
 
@@ -31,7 +32,6 @@ powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
 ## What `make dev` Does
 
 - initializes submodules
-- syncs model and tokenizer artifacts
 - builds the local images
 - starts Postgres, Redis, inference, API, and WebUI
 - waits for readiness

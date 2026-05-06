@@ -25,7 +25,6 @@ Fidel is built from four cooperating projects:
 - Docker Compose for local development
 - Kubernetes manifests for staging and prod
 - environment templates
-- artifact sync
 - end-to-end smoke validation
 
 ## Runtime Topology
@@ -41,7 +40,7 @@ fidel-api
   -> Redis
 
 fidel-inference
-  -> synced model and tokenizer artifacts
+  -> repository-local model and tokenizer files
 ```
 
 ## Core Boundaries
@@ -55,4 +54,3 @@ fidel-inference
 
 - [service-flow.md](/l:/dev/Fidel/docs/architecture/service-flow.md)
 - [environments.md](/l:/dev/Fidel/docs/architecture/environments.md)
-

@@ -2,8 +2,6 @@
 .env
 .pytest_cache
 __pycache__
-artifacts/models
-artifacts/tokenizers
 fidel-api/.git
 fidel-api/.venv
 fidel-api/.mypy_cache

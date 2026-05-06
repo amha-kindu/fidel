@@ -6,11 +6,10 @@ Document the main configuration surfaces in `fidel-stack`.
 
 ## Primary Files
 
-- `env/dev/compose.env`: Compose interpolation for local ports and local data-service credentials
-- `env/dev/api.env`: API runtime configuration for local development
-- `env/dev/api.secrets.env`: local API secrets and connection strings
-- `env/dev/inference.env`: inference runtime configuration for local development
-- `env/dev/webui.env`: WebUI runtime configuration for local development
+- `.env`: Compose interpolation for local ports and local data-service credentials
+- `fidel-api/.env`: API runtime configuration for local development
+- `fidel-inference/.env`: inference runtime configuration for local development
+- `fidel-webui/.env`: WebUI runtime configuration for local development
 - `k8s/overlays/staging/config/*.env`: staging cluster ConfigMap inputs committed with the overlay
 - `k8s/overlays/prod/config/*.env`: production cluster ConfigMap inputs committed with the overlay
 - `k8s/overlays/staging/secrets.yaml` and `k8s/overlays/prod/secrets.yaml`: current committed Secret manifests
@@ -28,7 +27,7 @@ Document the main configuration surfaces in `fidel-stack`.
 
 ## Environment Ownership
 
-- local: `env/dev/compose.env` plus the service-specific files in `env/dev/`
+- local: `.env` plus `fidel-api/.env`, `fidel-inference/.env`, and `fidel-webui/.env`
 - staging: overlay-local config in `k8s/overlays/staging/`, with operator-managed Postgres and Redis
 - production: overlay-local config in `k8s/overlays/prod/`, with external DB and Redis endpoints
 

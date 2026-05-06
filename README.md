@@ -65,7 +65,7 @@ At runtime, the experience is simple:
 2. The WebUI sends authenticated chat requests to `fidel-api`.
 3. The API persists conversations, handles rate limits, and streams responses.
 4. The API forwards model requests to `fidel-inference`.
-5. `fidel-inference` serves completions from the Fidel model stack backed by artifacts sourced from `fidel-gpt`.
+5. `fidel-inference` serves completions from the Fidel model stack using the model and tokenizer files in its own repository.
 
 That service flow remains stable across local development, staging, and production.
 
@@ -107,7 +107,10 @@ cd fidel-stack
 make bootstrap
 ```
 
-This initializes the submodules and prepares the local artifact directories.
+This initializes the submodules used by the stack.
+If the local env files do not exist yet, copy `.env.example` to `.env` at the repo root and copy
+`fidel-api/.env.example`, `fidel-inference/.env.example`, and `fidel-webui/.env.example` to the
+matching `.env` files in each service.
 
 ### Run Fidel Locally
 
@@ -123,11 +126,10 @@ make dev-gpu
 
 These workflows:
 
-1. sync model and tokenizer assets into `artifacts/`
-2. build the local service images
-3. start Postgres, Redis, inference, API, and WebUI
-4. wait for readiness
-5. run an end-to-end smoke suite against the live stack
+1. build the local service images
+2. start Postgres, Redis, inference, API, and WebUI
+3. wait for readiness
+4. run an end-to-end smoke suite against the live stack
 
 Default local endpoints:
 
@@ -140,8 +142,8 @@ Default local endpoints:
 
 The repo keeps environment setup intentionally straightforward:
 
-- `env/dev/compose.env` drives Compose interpolation such as ports and local Postgres credentials
-- `env/dev/api.env`, `env/dev/api.secrets.env`, `env/dev/inference.env`, and `env/dev/webui.env` define local runtime settings
+- `.env` drives Compose interpolation such as ports and local Postgres credentials
+- `fidel-api/.env`, `fidel-inference/.env`, and `fidel-webui/.env` define service-local runtime settings for the stack
 - `k8s/overlays/staging/config/*.env` is the staging source of truth for committed non-secret cluster config
 - `k8s/overlays/prod/config/*.env` is the production source of truth for committed non-secret cluster config
 - `k8s/overlays/staging/secrets.yaml` and `k8s/overlays/prod/secrets.yaml` hold the current cluster Secret manifests until SOPS is enabled
@@ -160,21 +162,12 @@ Important local variables:
 
 ## Model Assets
 
-Fidel's runtime artifacts are staged into:
+For local development, Fidel reads model and tokenizer files directly from:
 
 ```text
-artifacts/
-  models/
-  tokenizers/
+fidel-inference/app/models/
+fidel-inference/app/tokenizers/
 ```
-
-The current repositories expose those assets in two places:
-
-- tokenizer files are already present in `fidel-gpt`
-- the checked-in serving checkpoint currently lives in `fidel-inference`
-
-`make sync-assets` consolidates that into one runtime layout so local development and deployments
-mount a predictable artifact structure.
 
 ## Deployment
 
@@ -251,12 +244,10 @@ make smoke
 
 ```text
 .
-|-- artifacts/                 # synced runtime model and tokenizer assets
 |-- argocd/                    # Argo CD application definitions for staging and production
 |-- docs/                      # architecture, development, deployment, and runbook docs
-|-- env/                       # local development environment files
 |-- k8s/                       # base manifests, components, and overlays
-|-- scripts/                   # bootstrap, asset sync, smoke, and readiness helpers
+|-- scripts/                   # bootstrap, smoke, and readiness helpers
 |-- tests/smoke/               # smoke test image and end-to-end validation suite
 |-- compose.yaml               # local CPU orchestration
 |-- compose.gpu.yaml           # local GPU override
@@ -275,8 +266,10 @@ make smoke
 | `argocd/` | Argo CD application definitions tracked in Git |
 | `compose.yaml` | primary local Fidel stack definition |
 | `compose.gpu.yaml` | local GPU override for inference |
-| `tests/smoke/smoke.py` | self-contained product smoke runner |
+| `tests/smoke/smoke.py` | local smoke entrypoint for Compose-based validation |
+| `tests/smoke/smoke_runner.py` | shared local smoke checks used by the Compose smoke container |
 | `tests/smoke/Dockerfile` | smoke-runner image used by Compose |
+| `k8s/components/hook-scripts/smoke.py` | cluster smoke/verify entrypoint used by Argo CD hook jobs |
 | `k8s/base/gateway.yaml` | Gateway API entrypoint for cluster traffic |
 | `k8s/components/staging-data/postgres-cluster.yaml` | staging Postgres definition |
 | `k8s/components/staging-data/redis.yaml` | staging Redis definition |
