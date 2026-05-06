@@ -10,6 +10,7 @@ Describe the end-to-end smoke validation included in `fidel-stack`.
 - `scripts/run-smoke.sh`
 - `scripts/run-smoke.ps1`
 - Compose `smoke` service using `tests/smoke/Dockerfile`
+- Argo CD PostSync/verify jobs using `k8s/components/hook-scripts/smoke.py`
 
 ## What Is Validated
 
@@ -25,7 +26,9 @@ Describe the end-to-end smoke validation included in `fidel-stack`.
 ## Files
 
 - [tests/smoke/smoke.py](/l:/dev/Fidel/tests/smoke/smoke.py)
+- [tests/smoke/smoke_runner.py](/l:/dev/Fidel/tests/smoke/smoke_runner.py)
 - [tests/smoke/Dockerfile](/l:/dev/Fidel/tests/smoke/Dockerfile)
+- [k8s/components/hook-scripts/smoke.py](/l:/dev/Fidel/k8s/components/hook-scripts/smoke.py)
 
 ## When To Run
 

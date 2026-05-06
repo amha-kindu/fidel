@@ -8,3 +8,4 @@ configMapGenerator:
   - name: fidel-hook-scripts
     files:
       - smoke.py=smoke.py
+      - smoke_runner.py=smoke_runner.py
